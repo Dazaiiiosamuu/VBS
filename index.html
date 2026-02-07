@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project SEKAI: Vivid Street Adventure - Nama Kustom</title>
+    <style>
+        :root {
+            --primary-color: #00ffcc;
+            --secondary-color: #ff0066;
+            --accent-color: #f7d358;
+            --bg-dark: #0a0a0a;
+            --text-white: #ffffff;
+            --overlay: rgba(0, 0, 0, 0.85);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Outfit', 'Segoe UI', sans-serif;
+            background-color: #000;
+            color: var(--text-white);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1280px;
+            max-height: 720px;
+            background-color: var(--bg-dark);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 100px rgba(0,255,204,0.2);
+        }
+
+        /* Background Layer */
+        #background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 110%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            transition: all 1.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+            z-index: 1;
+            filter: brightness(0.7);
+            transform: translateX(-2%);
+        }
+
+        #background.move {
+            transform: translateX(0);
+        }
+
+        /* Character Layer */
+        #character-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            z-index: 2;
+            pointer-events: none;
+            padding-bottom: 20px;
+        }
+
+        .sprite-container {
+            position: relative;
+            height: 90%;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .sprite {
+            max-height: 95%;
+            width: auto;
+            object-fit: contain;
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0;
+            transform: translateY(100px) scale(0.85);
+            filter: brightness(0.6) grayscale(0.3);
+        }
+
+        .sprite.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            filter: brightness(1) grayscale(0);
+        }
+
+        .sprite.talking {
+            filter: brightness(1.1) drop-shadow(0 0 20px var(--primary-color));
+            transform: translateY(-15px) scale(1.03);
+        }
+
+        /* UI Layer */
+        #ui-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 30px;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 10%, transparent 60%);
+        }
+
+        /* Dialogue Box */
+        #dialogue-box {
+            background: var(--overlay);
+            border: 2px solid rgba(0, 255, 204, 0.4);
+            border-radius: 20px;
+            padding: 35px 50px;
+            min-height: 180px;
+            position: relative;
+            cursor: pointer;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+            margin-bottom: 10px;
+        }
+
+        #speaker-name {
+            position: absolute;
+            top: -22px;
+            left: 40px;
+            background: linear-gradient(135deg, var(--primary-color), #00d4ff);
+            color: #000;
+            padding: 10px 40px;
+            font-weight: 900;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-size: 1rem;
+            box-shadow: 0 8px 20px rgba(0,255,204,0.3);
+        }
+
+        #dialogue-text {
+            font-size: 1.4rem;
+            line-height: 1.8;
+            font-weight: 300;
+            color: #efefef;
+        }
+
+        /* Choice Menu */
+        #choice-container {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 550px;
+            z-index: 20;
+        }
+
+        .choice-btn {
+            background: rgba(15, 15, 15, 0.9);
+            border: 2px solid var(--primary-color);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .choice-btn:hover {
+            background: var(--primary-color);
+            color: black;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,255,204,0.5);
+        }
+
+        /* Input Modal */
+        #input-modal {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid var(--primary-color);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            border: 1px solid #444;
+            background: #000;
+            color: white;
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .modal-content button {
+            background: var(--primary-color);
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        /* Start Screen */
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=1280&q=80') center/cover;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 5rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #00ffcc, #ff0066, #fff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 20px;
+            filter: drop-shadow(0 0 20px rgba(0,255,204,0.6));
+        }
+
+        .start-btn {
+            padding: 20px 60px;
+            font-size: 1.6rem;
+            background: rgba(0,0,0,0.5);
+            color: #fff;
+            border: 3px solid var(--primary-color);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.4s;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+        }
+
+        .start-btn:hover {
+            background: var(--primary-color);
+            color: black;
+            box-shadow: 0 0 50px var(--primary-color);
+            transform: scale(1.05);
+        }
+
+        .click-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 30px;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            color: var(--primary-color);
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Input Name Modal -->
+        <div id="input-modal">
+            <div class="modal-content">
+                <h2 style="color: var(--primary-color);">Tulis Namamu</h2>
+                <p style="font-size: 0.9rem; margin-top: 10px;">Gunakan nama produser andalanmu!</p>
+                <input type="text" id="player-name-input" placeholder="Nama Anda" maxlength="15">
+                <button onclick="submitName()">KONFIRMASI</button>
+            </div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen">
+            <h1 class="logo">VIVID STREET</h1>
+            <p style="color: white; margin-bottom: 40px; letter-spacing: 3px; font-weight: 300;">PRODUCER'S STORY</p>
+            <button class="start-btn" onclick="startGame()">START GAME</button>
+        </div>
+
+        <!-- Background -->
+        <div id="background"></div>
+
+        <!-- Characters -->
+        <div id="character-layer">
+            <div class="sprite-container">
+                <img id="char-img" class="sprite" src="" alt="Karakter">
+            </div>
+        </div>
+
+        <!-- Choice Menu -->
+        <div id="choice-container"></div>
+
+        <!-- UI -->
+        <div id="ui-layer" style="display: none;">
+            <div id="dialogue-box" onclick="nextStep()">
+                <div id="speaker-name">Kohane</div>
+                <div id="dialogue-text">...</div>
+                <div class="click-hint">TEKAN UNTUK LANJUT ▶</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data aset dikonsolidasikan dalam variabel objek agar mudah dikelola dalam satu file
+        const BGS = {
+            morning_street: "https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1280&q=80",
+            sunset_street: "https://images.unsplash.com/photo-1514924013511-c67890526b22?auto=format&fit=crop&w=1280&q=80",
+            garage_interior: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?auto=format&fit=crop&w=1280&q=80",
+            sekai_stage: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?auto=format&fit=crop&w=1280&q=80"
+        };
+
+        const CHARS = {
+            "Kohane": "https://www.pngarts.com/files/3/Anime-Girl-PNG-Free-Download.png",
+            "An": "https://www.pngarts.com/files/3/Anime-Girl-Download-Transparent-PNG-Image.png",
+            "Akito": "https://www.pngarts.com/files/3/Anime-Boy-PNG-Image.png",
+            "Miku": "https://www.pngkit.com/png/full/22-228073_hatsune-miku-png.png"
+        };
+
+        let playerName = "Produser";
+        let currentStep = 0;
+        let isTyping = false;
+
+        // Skrip cerita yang merujuk pada variabel aset di atas
+        const script = [
+            {
+                bg: BGS.morning_street,
+                speaker: "Kohane",
+                text: "Hari yang cerah... Vivid Street terasa begitu bersemangat hari ini. Aku tidak boleh kalah dari suasananya!",
+                char: CHARS["Kohane"]
+            },
+            {
+                bg: BGS.morning_street,
+                speaker: "An",
+                text: "Oiii, Kohane! Jangan bengong di tengah jalan! Ayo, Akito sudah menunggu di markas dengan wajah cemberutnya.",
+                char: CHARS["An"]
+            },
+            {
+                bg: BGS.morning_street,
+                speaker: "An",
+                text: "Eh? Tunggu dulu. Siapa orang yang berjalan di sampingmu itu? Dia terlihat seperti produser pro!",
+                char: CHARS["An"],
+                choices: [
+                    { text: "Berikan kartu namamu", next: "ASK_NAME" },
+                    { text: "Tersenyum ramah saja", next: 4 }
+                ]
+            },
+            {
+                bg: BGS.morning_street,
+                speaker: "An",
+                text: "WHAAAT?! Jadi kamu benar-benar produser? [NAME], keberuntungan kita datang hari ini!",
+                char: CHARS["An"],
+                next: 5
+            },
+            {
+                bg: BGS.morning_street,
+                speaker: "Kohane",
+                text: "A-ah, sepertinya dia orang yang sangat sopan. Mari kita ajak dia melihat latihan kita, An!",
+                char: CHARS["Kohane"],
+                next: 5
+            },
+            {
+                bg: BGS.garage_interior,
+                speaker: "Akito",
+                text: "Kalian terlambat 5 menit. Hah? Siapa lagi yang kalian bawa masuk ke sini?",
+                char: CHARS["Akito"]
+            },
+            {
+                bg: BGS.garage_interior,
+                speaker: "Akito",
+                text: "Kami sedang serius mempersiapkan event malam ini. Jika kamu hanya ingin menonton, duduklah di sana dan jangan berisik.",
+                char: CHARS["Akito"],
+                choices: [
+                    { text: "Berikan saran untuk beat musiknya", next: 7 },
+                    { text: "Diam dan memperhatikan", next: 8 }
+                ]
+            },
+            {
+                bg: BGS.garage_interior,
+                speaker: "Akito",
+                text: "Hm? Perubahan tempo di bagian chorus...? Tunggu, ide itu... tidak buruk sama sekali. Siapa sebenarnya kamu, [NAME]?",
+                char: CHARS["Akito"],
+                next: 9
+            },
+            {
+                bg: BGS.garage_interior,
+                speaker: "Kohane",
+                text: "Lihat? [NAME] benar-benar mengerti musik kita! Terima kasih atas dukungannya.",
+                char: CHARS["Kohane"],
+                next: 9
+            },
+            {
+                bg: BGS.sekai_stage,
+                speaker: "Miku",
+                text: "Ah... pengunjung baru. Musik di dunia ini terasa lebih hangat karena kehadiranmu, [NAME].",
+                char: CHARS["Miku"]
+            },
+            {
+                bg: BGS.sekai_stage,
+                speaker: "Sistem",
+                text: "Vivid BAD SQUAD merasa lebih percaya diri. Perjalanan menuju RAD WEEKEND baru saja dimulai!",
+                char: null,
+                choices: [
+                    { text: "ULANGI CERITA", next: 0 }
+                ]
+            }
+        ];
+
+        const elements = {
+            bg: document.getElementById('background'),
+            charImg: document.getElementById('char-img'),
+            name: document.getElementById('speaker-name'),
+            text: document.getElementById('dialogue-text'),
+            ui: document.getElementById('ui-layer'),
+            start: document.getElementById('start-screen'),
+            choices: document.getElementById('choice-container'),
+            modal: document.getElementById('input-modal'),
+            input: document.getElementById('player-name-input')
+        };
+
+        function startGame() {
+            elements.start.style.opacity = '0';
+            setTimeout(() => {
+                elements.start.style.display = 'none';
+                elements.ui.style.display = 'flex';
+                renderScene();
+            }, 800);
+        }
+
+        function submitName() {
+            const val = elements.input.value.trim();
+            if (val) {
+                playerName = val;
+                elements.modal.style.display = "none";
+                currentStep = 3; 
+                renderScene();
+            }
+        }
+
+        function renderScene() {
+            const scene = script[currentStep];
+            
+            // Logika Background
+            elements.bg.classList.remove('move');
+            setTimeout(() => {
+                elements.bg.style.backgroundImage = `url(${scene.bg})`;
+                elements.bg.classList.add('move');
+            }, 50);
+
+            // Logika Karakter
+            if (scene.char) {
+                elements.charImg.classList.remove('active', 'talking');
+                setTimeout(() => {
+                    elements.charImg.src = scene.char;
+                    elements.charImg.classList.add('active', 'talking');
+                }, 100);
+            } else {
+                elements.charImg.classList.remove('active', 'talking');
+            }
+
+            elements.name.innerText = scene.speaker;
+            elements.name.style.display = (scene.speaker === "Sistem") ? "none" : "block";
+            
+            let displayText = scene.text.replace(/\[NAME\]/g, playerName);
+            typeText(displayText);
+            elements.choices.style.display = "none";
+        }
+
+        function typeText(text) {
+            isTyping = true;
+            elements.text.innerHTML = "";
+            let i = 0;
+            const interval = setInterval(() => {
+                elements.text.innerHTML += text[i];
+                i++;
+                if (i >= text.length) {
+                    clearInterval(interval);
+                    isTyping = false;
+                    checkChoices();
+                }
+            }, 25);
+        }
+
+        function checkChoices() {
+            const scene = script[currentStep];
+            if (scene.choices) {
+                elements.choices.innerHTML = "";
+                scene.choices.forEach(choice => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.innerText = choice.text;
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        if (choice.next === "ASK_NAME") {
+                            elements.modal.style.display = "flex";
+                        } else {
+                            currentStep = choice.next;
+                            renderScene();
+                        }
+                    };
+                    elements.choices.appendChild(btn);
+                });
+                elements.choices.style.display = "flex";
+            }
+        }
+
+        function nextStep() {
+            if (isTyping || elements.modal.style.display === "flex") return;
+            const scene = script[currentStep];
+            if (scene.choices) return;
+
+            if (scene.next !== undefined) {
+                currentStep = scene.next;
+            } else {
+                currentStep++;
+            }
+
+            if (currentStep < script.length) {
+                renderScene();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === "Space" || e.code === "Enter") {
+                if (elements.modal.style.display === "flex") submitName();
+                else nextStep();
+            }
+        });
+    </script>
+</body>
+</html>
+</html>
